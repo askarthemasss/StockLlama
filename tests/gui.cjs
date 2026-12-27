@@ -175,12 +175,41 @@ const path = require("node:path");
       );
       await p.getByRole("button", { name, exact: true }).waitFor();
     };
+    // Hold app.js until the initial theme can be checked, before the main script runs (#405).
+    const assertBeforeApp = async (p, theme) => {
+      let resume;
+      const delayed = new Promise((resolve) => {
+        resume = resolve;
+      });
+      await p.route("**/app.js", async (route) => {
+        await delayed;
+        await route.continue();
+      });
+      const requested = p.waitForRequest("**/app.js");
+      try {
+        await p.reload({ waitUntil: "commit" });
+        await requested;
+        await p.locator("#themeButton").waitFor({ state: "attached" });
+        assert.deepEqual(
+          await p.evaluate(() => [
+            document.documentElement.getAttribute("data-theme"),
+            getComputedStyle(document.documentElement).colorScheme,
+          ]),
+          [theme === "light" ? "light" : null, theme],
+        );
+      } finally {
+        resume();
+        await p.waitForLoadState("load");
+        await p.unroute("**/app.js");
+      }
+    };
     const dark = ["dark", "#262421", "Switch to light theme"];
     const light = ["light", "#f5f3ef", "Switch to dark theme"];
+    await assertBeforeApp(page, "dark");
     await assertTheme(page, ...dark);
     await page.locator("#themeButton").click();
     await assertTheme(page, ...light);
-    await page.reload();
+    await assertBeforeApp(page, "light");
     await assertTheme(page, ...light);
     await page.locator("#themeButton").press("Enter");
     await assertTheme(page, ...dark);
@@ -188,7 +217,7 @@ const path = require("node:path");
     await assertTheme(page, ...dark);
     // An unknown saved value means dark.
     await page.evaluate(() => localStorage.setItem("theme", "other"));
-    await page.reload();
+    await assertBeforeApp(page, "dark");
     await assertTheme(page, ...dark);
     await page.evaluate(() => localStorage.removeItem("theme"));
     // With storage blocked the app still starts and the button still works.
@@ -204,6 +233,7 @@ const path = require("node:path");
     await blocked
       .locator("#engineNote", { hasText: "Stockfish ready" })
       .waitFor();
+    await assertBeforeApp(blocked, "dark");
     await assertTheme(blocked, ...dark);
     await blocked.locator("#themeButton").click();
     await assertTheme(blocked, ...light);

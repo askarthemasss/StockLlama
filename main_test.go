@@ -692,6 +692,24 @@ func TestStylesheet(t *testing.T) {
 		t.Fatal("index.html must link /app.css and have no inline styles")
 	}
 }
+func TestThemeScript(t *testing.T) {
+	a := newApp(t.TempDir())
+	r := httptest.NewRequest("GET", "http://127.0.0.1:8765/theme.js", nil)
+	w := httptest.NewRecorder()
+	a.handler().ServeHTTP(w, r)
+	if w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/javascript") || w.Body.Len() == 0 {
+		t.Fatalf("theme.js = %d %q", w.Code, w.Header().Get("Content-Type"))
+	}
+	csp := w.Header().Get("Content-Security-Policy")
+	if !slices.Contains(strings.Split(csp, "; "), "script-src 'self'") || strings.Contains(csp, "'unsafe-inline'") {
+		t.Fatalf("CSP must allow only same-origin scripts: %q", csp)
+	}
+	script := strings.Index(page, `<script src="/theme.js"></script>`)
+	body := strings.Index(page, "<body>")
+	if script < 0 || body < 0 || script >= body {
+		t.Fatal("theme script must run synchronously before the body")
+	}
+}
 func TestSettingsValidation(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
