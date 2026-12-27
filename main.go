@@ -41,6 +41,9 @@ var page string
 //go:embed ui/app.js
 var javascript string
 
+//go:embed ui/theme.js
+var themeScript string
+
 //go:embed ui/app.css
 var stylesheet string
 
@@ -503,6 +506,10 @@ func (a *app) handler() http.Handler {
 	mux.HandleFunc("GET /app.js", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		io.WriteString(w, javascript)
+	})
+	mux.HandleFunc("GET /theme.js", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		io.WriteString(w, themeScript)
 	})
 	mux.HandleFunc("GET /app.css", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")

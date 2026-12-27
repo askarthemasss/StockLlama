@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-// First, so a saved light theme shows as soon as this script runs (#390).
+// The head script has already selected the initial theme (#405).
 function setTheme(light) {
   const root = document.documentElement;
   if (light) root.dataset.theme = "light";
@@ -10,11 +10,7 @@ function setTheme(light) {
   $("themeButton").textContent = next;
   $("themeButton").ariaLabel = `Switch to ${next.toLowerCase()} theme`;
 }
-try {
-  setTheme(localStorage.getItem("theme") === "light");
-} catch {
-  // Storage can be blocked. The page is already dark.
-}
+setTheme(document.documentElement.dataset.theme === "light");
 $("themeButton").onclick = () => {
   const light = document.documentElement.dataset.theme !== "light";
   setTheme(light);
